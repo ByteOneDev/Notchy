@@ -1,4 +1,5 @@
 import AppKit
+import IOKit.pwr_mgt
 import Combine
 import SwiftUI
 
@@ -36,6 +37,8 @@ struct ModeRule: Codable, Identifiable, Equatable {
     var appName = ""
     // Actions
     var pauseMusic = false
+    /// Neither the screen nor the Mac go to sleep while the mode is on.
+    var keepAwake = false
     /// No Notchy sounds, and only the activities that matter (HUDs, timers, meetings…).
     var silence = true
     /// Shortcut run when the mode starts, e.g. one that turns a macOS Focus on.
@@ -59,8 +62,8 @@ struct ModeRule: Codable, Identifiable, Equatable {
 
     static var defaults: [ModeRule] {
         [
-            ModeRule(name: L("modes.default.focus"), icon: "brain.head.profile", trigger: .pomodoro),
-            ModeRule(name: L("modes.default.meeting"), icon: "video.fill", trigger: .meeting, pauseMusic: true),
+            ModeRule(name: L("modes.default.focus"), icon: "brain.head.profile", trigger: .pomodoro, keepAwake: true),
+            ModeRule(name: L("modes.default.meeting"), icon: "video.fill", trigger: .meeting, pauseMusic: true, keepAwake: true),
         ]
     }
 
@@ -84,6 +87,7 @@ extension ModeRule {
         appBundleID = try c.decodeIfPresent(String.self, forKey: .appBundleID) ?? base.appBundleID
         appName = try c.decodeIfPresent(String.self, forKey: .appName) ?? base.appName
         pauseMusic = try c.decodeIfPresent(Bool.self, forKey: .pauseMusic) ?? base.pauseMusic
+        keepAwake = try c.decodeIfPresent(Bool.self, forKey: .keepAwake) ?? base.keepAwake
         silence = try c.decodeIfPresent(Bool.self, forKey: .silence) ?? base.silence
         startShortcut = try c.decodeIfPresent(String.self, forKey: .startShortcut) ?? base.startShortcut
         endShortcut = try c.decodeIfPresent(String.self, forKey: .endShortcut) ?? base.endShortcut
@@ -107,6 +111,8 @@ final class ModeEngine: ObservableObject {
     /// Strict modes and when they may end; kept across restarts so quitting doesn't lift them.
     @Published private(set) var lockedUntil: [UUID: Date] = ModeEngine.loadLocks()
     private var lockTimer: Timer?
+    /// The power assertion that keeps the Mac awake while a mode asks for it.
+    private var awakeAssertion: IOPMAssertionID?
     /// Modes that paused the music, to resume it when the last one ends.
     private var pausedMusic: Set<UUID> = []
     private var cancellables = Set<AnyCancellable>()
@@ -153,6 +159,7 @@ final class ModeEngine: ObservableObject {
         // Locked modes stay on whatever happens: trigger gone, switched off, modes disabled.
         let now = triggered.subtracting(manualOff).union(manualOn.intersection(rules.map(\.id))).union(locked)
         scheduleLockCheck()
+        defer { updateAwake() }
         guard now != active else { return }
         for id in active.subtracting(now) {
             end(settings.modes.first { $0.id == id }, id: id)
@@ -162,6 +169,29 @@ final class ModeEngine: ObservableObject {
         }
         active = now
     }
+
+    // MARK: Keeping the Mac awake
+
+    /// Holds the screen and the Mac awake while an active mode wants it, like a video player
+    /// does, and lets them sleep again as soon as none does.
+    private func updateAwake() {
+        let wanted = AppSettings.shared.modes.filter { active.contains($0.id) && $0.keepAwake }
+        if let mode = wanted.first {
+            guard awakeAssertion == nil else { return }
+            var id = IOPMAssertionID(0)
+            let reason = L("modes.awake.reason", mode.name) as CFString
+            if IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
+                                           IOPMAssertionLevel(kIOPMAssertionLevelOn), reason, &id) == kIOReturnSuccess {
+                awakeAssertion = id
+            }
+        } else if let id = awakeAssertion {
+            IOPMAssertionRelease(id)
+            awakeAssertion = nil
+        }
+    }
+
+    /// The Mac is being kept awake by a mode.
+    var keepsAwake: Bool { awakeAssertion != nil }
 
     // MARK: Strict modes
 

@@ -138,6 +138,7 @@ enum SettingsSearch {
         (.modes, "modes.endShortcut"),
         (.modes, "modes.blocking"),
         (.modes, "modes.strict"),
+        (.modes, "modes.keepAwake"),
         (.modes, "modes.addSite"),
     ]
 

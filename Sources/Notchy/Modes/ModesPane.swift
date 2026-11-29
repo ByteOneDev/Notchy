@@ -92,6 +92,12 @@ struct ModesPane: View {
         }
         Toggle(L("modes.silence"), isOn: mode.silence)
         Toggle(L("modes.pauseMusic"), isOn: mode.pauseMusic)
+        Toggle(isOn: mode.keepAwake) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L("modes.keepAwake"))
+                Text(L("modes.keepAwake.hint")).font(.caption).foregroundStyle(.secondary)
+            }
+        }
         SiteBlockingEditor(categories: mode.blockedCategories, sites: mode.blockedSites)
         Toggle(isOn: mode.strict) {
             VStack(alignment: .leading, spacing: 2) {

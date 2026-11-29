@@ -672,5 +672,11 @@ enum Strings {
         "blocker.strict": ("Le mode strict « %@ » est actif jusqu'à %@. La page reviendra toute seule à la fin.",
                            "The strict “%@” mode is on until %@. This page will come back by itself at the end."),
         "strict.quit.short": ("Mode strict : impossible de quitter avant", "Strict mode: can't quit before"),
+
+        // Keep awake
+        "modes.keepAwake": ("Garder le Mac éveillé", "Keep the Mac awake"),
+        "modes.keepAwake.hint": ("Tant que le mode est actif, ni l'écran ni le Mac ne se mettent en veille.",
+                                 "While the mode is on, neither the screen nor the Mac go to sleep."),
+        "modes.awake.reason": ("Notchy - mode %@ actif", "Notchy - %@ mode on"),
     ]
 }
