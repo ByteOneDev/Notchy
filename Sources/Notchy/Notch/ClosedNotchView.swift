@@ -361,8 +361,9 @@ struct LevelBar: View {
                 .fill(color)
                 .background(Capsule().fill(Color.white.opacity(0.18)))
                 .frame(height: 5)
-                // Only from one level to the next: when the HUD appears, the bar is already there.
-                .animation(.snappy(duration: 0.15), value: percent)
+                // No animation: keys repeat faster than any easing, and an easing bar would
+                // always trail the number. Both change in the same frame.
+                .transaction { $0.animation = nil }
             Text("\(percent)")
                 .font(.system(size: 11, weight: .semibold).monospacedDigit())
                 .foregroundStyle(.white)

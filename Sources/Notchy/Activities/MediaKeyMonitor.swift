@@ -84,8 +84,8 @@ final class MediaKeyMonitor {
         case .brightnessUp, .brightnessDown:
             guard settings.replaceBrightnessHUD, BrightnessController.isAvailable else { return false }
             guard isDown else { return true }
-            BrightnessController.change(by: key == .brightnessUp ? step : -step)
-            LiveActivityCenter.shared.show(.brightness(level: BrightnessController.brightness), duration: 1.6)
+            let level = BrightnessController.change(by: key == .brightnessUp ? step : -step)
+            LiveActivityCenter.shared.show(.brightness(level: level), duration: 1.6)
             return true
         }
     }
@@ -178,9 +178,11 @@ enum BrightnessController {
         return value
     }
 
-    static func change(by delta: Float) {
+    @discardableResult
+    static func change(by delta: Float) -> Float {
         let steps = (1 / abs(delta)).rounded()
         let value = min(1, max(0, ((brightness * steps).rounded() + (delta > 0 ? 1 : -1)) / steps))
         _ = setBrightness?(display, value)
+        return value
     }
 }
