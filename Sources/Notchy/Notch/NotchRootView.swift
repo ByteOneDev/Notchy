@@ -155,16 +155,31 @@ struct AudioGlow: View {
     /// spills onto the screen, wider and fainter layer after layer, like a backlight.
     private var diffuse: some View {
         let blur = max(settings.glowBlur, 1)
-        let source = ZStack {
-            shape.fill(glowColor)
-            shape.stroke(glowColor, lineWidth: settings.glowWidth * 2)
-        }
+        // Only the inner contour (sides and bottom) lights up, never the edge along the top
+        // of the screen.
+        let source = NotchOutline(topRadius: shape.topRadius, bottomRadius: shape.bottomRadius)
+            .stroke(glowColor, style: StrokeStyle(lineWidth: settings.glowWidth * 3.5, lineCap: .round, lineJoin: .round))
+        let room: CGFloat = 200
         return ZStack {
-            source.blur(radius: blur * 0.3).opacity(0.85)
-            source.blur(radius: blur).opacity(0.65)
-            source.blur(radius: blur * 2.2).opacity(0.5)
+            source.blur(radius: blur * 0.25).opacity(0.95)
+            source.blur(radius: blur).opacity(0.75)
+            source.blur(radius: blur * 2.2).opacity(0.55)
             source.blur(radius: blur * 4).opacity(0.4)
         }
+        .padding(room)
+        .mask {
+            // Fades the halo out toward the top so it doesn't spread along the menu bar.
+            GeometryReader { geo in
+                let notchHeight = max(geo.size.height - 2 * room, 1)
+                VStack(spacing: 0) {
+                    Color.clear.frame(height: room + notchHeight * 0.25)
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                        .frame(height: notchHeight * 0.55)
+                    Color.black
+                }
+            }
+        }
+        .padding(-room)
         .offset(y: settings.glowOffset)
         .opacity(settings.glowIntensity)
         // No drawingGroup here: it would flatten the glow into an image cut to the notch's
@@ -175,7 +190,7 @@ struct AudioGlow: View {
     private var line: some View {
         let tint = glowColor.opacity(settings.glowIntensity)
         return NotchOutline(topRadius: shape.topRadius, bottomRadius: shape.bottomRadius, extendBottom: settings.glowOffset)
-            .stroke(tint, style: StrokeStyle(lineWidth: settings.glowWidth, lineCap: .round, lineJoin: .round))
+            .stroke(tint, style: StrokeStyle(lineWidth: settings.glowWidth * 1.6, lineCap: .round, lineJoin: .round))
             .shadow(color: glowColor.opacity(0.95 * settings.glowIntensity), radius: settings.glowBlur / 3)
             .shadow(color: glowColor.opacity(0.65 * settings.glowIntensity), radius: settings.glowBlur)
     }
