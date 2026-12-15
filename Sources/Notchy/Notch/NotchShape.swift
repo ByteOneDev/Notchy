@@ -19,13 +19,16 @@ struct NotchOutline: Shape {
         let t = min(topRadius, rect.width / 4)
         let b = min(bottomRadius, (rect.width - 2 * t) / 2, rect.height - t)
         var p = Path()
-        // Starts where the left flare meets the side, ends where the right one does.
-        p.move(to: CGPoint(x: rect.minX + t, y: rect.minY + t))
+        // Starts at the top edge of the screen, follows the left flare down the side, along the
+        // bottom and back up the right side to the top edge: never along the top itself.
+        p.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        p.addQuadCurve(to: CGPoint(x: rect.minX + t, y: rect.minY + t), control: CGPoint(x: rect.minX + t, y: rect.minY))
         p.addLine(to: CGPoint(x: rect.minX + t, y: rect.maxY - b))
         p.addQuadCurve(to: CGPoint(x: rect.minX + t + b, y: rect.maxY), control: CGPoint(x: rect.minX + t, y: rect.maxY))
         p.addLine(to: CGPoint(x: rect.maxX - t - b, y: rect.maxY))
         p.addQuadCurve(to: CGPoint(x: rect.maxX - t, y: rect.maxY - b), control: CGPoint(x: rect.maxX - t, y: rect.maxY))
         p.addLine(to: CGPoint(x: rect.maxX - t, y: rect.minY + t))
+        p.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY), control: CGPoint(x: rect.maxX - t, y: rect.minY))
         return p
     }
 }

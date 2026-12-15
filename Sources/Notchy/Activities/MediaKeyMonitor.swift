@@ -93,6 +93,8 @@ final class MediaKeyMonitor {
 
 /// Volume of the default output device through Core Audio.
 enum VolumeController {
+    /// Last value Notchy set, and when.
+    nonisolated(unsafe) private static var lastSet: (value: Float, date: Date)?
     private static var device: AudioObjectID {
         var id = AudioObjectID(kAudioObjectUnknown)
         var size = UInt32(MemoryLayout<AudioObjectID>.size)
@@ -142,8 +144,12 @@ enum VolumeController {
     static func change(by delta: Float) -> Float {
         // Snap to the step grid so 16 presses always go from 0 to 100 %.
         let steps = (1 / abs(delta)).rounded()
-        var value = Float32(min(1, max(0, ((volume * steps).rounded() + (delta > 0 ? 1 : -1)) / steps)))
+        // Right after a press, start from the value just set: Bluetooth devices report the new
+        // volume late, and two quick presses would otherwise land on the same level.
+        let base = lastSet.flatMap { Date.now.timeIntervalSince($0.date) < 1 ? $0.value : nil } ?? volume
+        var value = Float32(min(1, max(0, ((base * steps).rounded() + (delta > 0 ? 1 : -1)) / steps)))
         AudioObjectSetPropertyData(device, &volumeAddress, 0, nil, UInt32(MemoryLayout<Float32>.size), &value)
+        lastSet = (value, .now)
         if isMuted, delta > 0 { setMuted(false) }
         if value == 0 { setMuted(true) }
         return value
@@ -152,6 +158,7 @@ enum VolumeController {
 
 /// Built-in display brightness through the private DisplayServices framework.
 enum BrightnessController {
+    nonisolated(unsafe) private static var lastSet: (value: Float, date: Date)?
     private typealias GetFn = @convention(c) (CGDirectDisplayID, UnsafeMutablePointer<Float>) -> Int32
     private typealias SetFn = @convention(c) (CGDirectDisplayID, Float) -> Int32
 
@@ -181,8 +188,11 @@ enum BrightnessController {
     @discardableResult
     static func change(by delta: Float) -> Float {
         let steps = (1 / abs(delta)).rounded()
-        let value = min(1, max(0, ((brightness * steps).rounded() + (delta > 0 ? 1 : -1)) / steps))
+        // Same as the volume: during a fade the display may still report the previous level.
+        let base = lastSet.flatMap { Date.now.timeIntervalSince($0.date) < 1 ? $0.value : nil } ?? brightness
+        let value = min(1, max(0, ((base * steps).rounded() + (delta > 0 ? 1 : -1)) / steps))
         _ = setBrightness?(display, value)
+        lastSet = (value, .now)
         return value
     }
 }
